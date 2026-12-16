@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.6](https://github.com/evil8io/tailjump/compare/v1.8.5...v1.8.6) (2026-12-16)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#65](https://github.com/evil8io/tailjump/issues/65)) ([94d36f1](https://github.com/evil8io/tailjump/commit/94d36f1e5fb21c9f7173ac3b6199c123470c14f4))
+
+
+### Miscellaneous Chores
+
+* **deps:** update module github.com/klauspost/compress to v1.20.2 [security] ([#66](https://github.com/evil8io/tailjump/issues/66)) ([f52b2cf](https://github.com/evil8io/tailjump/commit/f52b2cf8968547191c3abd5e104494c99b1277ae))
+
 ## [1.8.5](https://github.com/evil8io/tailjump/compare/v1.8.4...v1.8.5) (2026-11-25)
 
 
