@@ -1,0 +1,15 @@
+---
+repos:
+  - repo: local
+    hooks:
+      - id: arbitre
+        name: check the workflows and the actions with arbitre
+        language: system
+        entry: arbitre --shellcheck shellcheck
+        pass_filenames: false
+        files: ^(\.github/(workflows|actions)/.*|\.github/arbitre\.yaml|(.*/)?action\.ya?ml|\.?mise\.toml)$
+      - id: shellcheck
+        name: check the shell scripts with shellcheck
+        language: system
+        entry: shellcheck
+        types: [shell]

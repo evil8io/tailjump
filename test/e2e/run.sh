@@ -69,6 +69,7 @@ bad() { printf 'FAIL: %s\n' "$*"; fail=$((fail + 1)); }
 
 rig() { podman exec "$CONTAINER" "$@"; }
 
+# shellcheck disable=SC2029 # ssh runs the arguments of the caller as the remote command
 gateway_ssh() { ssh "${SSH_OPTS[@]}" "root@${TJ_TEST_REMOTE}" "$@"; }
 
 # status_transport prints the Transport line of tj status without the label.
@@ -128,7 +129,7 @@ query_link() {
 # tj0_present reports whether resolvectl still lists the tj device, so a
 # test can confirm disconnect reverted the DNS configuration.
 tj0_present() {
-	rig resolvectl status 2>/dev/null | grep -q '(tj0)'
+	grep -q '(tj0)' < <(rig resolvectl status 2>/dev/null)
 }
 
 # save_gateway_manifest copies the manifest the gateway has before the first
@@ -179,7 +180,9 @@ gateway_manifest_unchanged() {
 	if [ "$gateway_manifest_existed" -eq 1 ]; then
 		gateway_ssh 'cat /etc/tj/manifest.yaml' | cmp -s - "$gateway_manifest_copy"
 	else
-		! gateway_ssh 'test -e /etc/tj/manifest.yaml'
+		if gateway_ssh 'test -e /etc/tj/manifest.yaml'; then
+			return 1
+		fi
 	fi
 }
 
@@ -247,7 +250,7 @@ log "tj connect ${TJ_TEST_REF} --dns none"
 rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns none
 
 log "tj status"
-if rig tj status | tee >(cat >&2) | grep -q "Status:.*up"; then
+if grep -q "Status:.*up" < <(rig tj status | tee >(cat >&2)); then
 	ok "status shows the session up"
 else
 	bad "status does not show the session up"
@@ -268,18 +271,18 @@ else
 fi
 
 log "session routes: the session table and the rules exist, and main has no tj0 route"
-if rig ip rule show | grep -q 'lookup 117' && rig ip -6 rule show | grep -q 'lookup 117'; then
+if grep -q 'lookup 117' < <(rig ip rule show) && grep -q 'lookup 117' < <(rig ip -6 rule show); then
 	ok "the session rules exist for IPv4 and IPv6"
 else
 	bad "a session rule is missing"
 	rig sh -c 'ip rule show; ip -6 rule show'
 fi
-if rig ip route show table 117 | grep -q 'dev tj0'; then
+if grep -q 'dev tj0' < <(rig ip route show table 117); then
 	ok "the session table has the tj0 routes"
 else
 	bad "the session table has no tj0 route"
 fi
-if rig ip -4 route show | grep -q 'dev tj0'; then
+if grep -q 'dev tj0' < <(rig ip -4 route show); then
 	bad "the main table has a tj0 route"
 else
 	ok "the main table has no tj0 route"
@@ -288,12 +291,12 @@ fi
 log "transport: the session runs on quic with a port from ${QUIC_PORTS}"
 TRANSPORT="$(status_transport)"
 QUIC_PORT="$(printf '%s' "$TRANSPORT" | grep -oE 'port [0-9]+' | awk '{print $2}')"
-if printf '%s' "$TRANSPORT" | grep -qE "^quic \(port ${QUIC_PORT_RE}\)"; then
+if grep -qE "^quic \(port ${QUIC_PORT_RE}\)" <<< "$TRANSPORT"; then
 	ok "status shows transport ${TRANSPORT}"
 else
 	bad "status shows transport '${TRANSPORT}', want quic with a port from ${QUIC_PORTS}"
 fi
-if rig tj status --json | grep -q "\"transport\":\"quic\""; then
+if grep -q "\"transport\":\"quic\"" < <(rig tj status --json); then
 	ok "status --json has transport quic"
 else
 	bad "status --json lacks transport quic"
@@ -302,12 +305,12 @@ fi
 log "transport: the helper listener is bound to the tailnet address only"
 LISTENERS="$(remote_quic_listeners "$TJ_TEST_REMOTE")"
 printf 'remote udp listeners in the range:\n%s\n' "${LISTENERS:-<none>}"
-if [ -n "$QUIC_PORT" ] && printf '%s\n' "$LISTENERS" | grep -qx "${TJ_TEST_REMOTE}:${QUIC_PORT}"; then
+if [ -n "$QUIC_PORT" ] && grep -qx "${TJ_TEST_REMOTE}:${QUIC_PORT}" <<< "$LISTENERS"; then
 	ok "the remote listens on ${TJ_TEST_REMOTE}:${QUIC_PORT}"
 else
 	bad "the remote does not listen on ${TJ_TEST_REMOTE}:${QUIC_PORT:-?}"
 fi
-if printf '%s\n' "$LISTENERS" | grep -qE "^(\*|0\.0\.0\.0|\[::\]):"; then
+if grep -qE "^(\*|0\.0\.0\.0|\[::\]):" <<< "$LISTENERS"; then
 	bad "a helper listener is bound to the wildcard address"
 else
 	ok "no helper listener is bound to the wildcard address"
@@ -321,7 +324,7 @@ else
 fi
 
 log "reachability: UDP DNS over IPv4 to ${TJ_TEST_RESOLVER}"
-if rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME" | tee >(cat >&2) | grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' < <(rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME" | tee >(cat >&2)); then
 	ok "UDP DNS IPv4 to ${TJ_TEST_RESOLVER} resolved ${TJ_TEST_DNS_NAME}"
 else
 	bad "UDP DNS IPv4 to ${TJ_TEST_RESOLVER}"
@@ -339,7 +342,7 @@ fi
 # The VPC resolver answers no echo request, measured from the gateway itself
 # on 2026-09-12, so the ping targets are the gateway's own VPC addresses.
 log "icmp: ping over IPv4 to the gateway's VPC address ${GW_V4} through the session"
-if rig ping -4 -n -c 3 -W 3 "$GW_V4" | tee >(cat >&2) | grep -q '3 received'; then
+if grep -q '3 received' < <(rig ping -4 -n -c 3 -W 3 "$GW_V4" | tee >(cat >&2)); then
 	ok "ping IPv4 to ${GW_V4}: 3 of 3 replies"
 else
 	bad "ping IPv4 to ${GW_V4} lost replies"
@@ -347,7 +350,7 @@ fi
 
 if [ -n "$GW_V6" ]; then
 	log "icmp: ping over IPv6 to the gateway's VPC address ${GW_V6} through the session"
-	if rig ping -6 -n -c 3 -W 3 "$GW_V6" | tee >(cat >&2) | grep -q '3 received'; then
+	if grep -q '3 received' < <(rig ping -6 -n -c 3 -W 3 "$GW_V6" | tee >(cat >&2)); then
 		ok "ping IPv6 to ${GW_V6}: 3 of 3 replies"
 	else
 		bad "ping IPv6 to ${GW_V6} lost replies"
@@ -357,7 +360,7 @@ fi
 log "traceroute: udp mode to the gateway's VPC address ${GW_V4}, one hop from the helper"
 TRACE="$(rig traceroute -n -q 1 -m 5 -w 3 "$GW_V4" 2>&1 || true)"
 printf '%s\n' "$TRACE"
-if printf '%s\n' "$TRACE" | grep -qE "^ *1 +${GW_V4//./\\.} "; then
+if grep -qE "^ *1 +${GW_V4//./\\.} " <<< "$TRACE"; then
 	ok "udp traceroute reached ${GW_V4} at hop 1"
 else
 	bad "udp traceroute did not reach ${GW_V4} at hop 1"
@@ -366,7 +369,7 @@ fi
 log "traceroute: icmp mode to the gateway's VPC address ${GW_V4}, one hop from the helper"
 TRACE="$(rig traceroute -I -n -q 1 -m 5 -w 3 "$GW_V4" 2>&1 || true)"
 printf '%s\n' "$TRACE"
-if printf '%s\n' "$TRACE" | grep -qE "^ *1 +${GW_V4//./\\.} "; then
+if grep -qE "^ *1 +${GW_V4//./\\.} " <<< "$TRACE"; then
 	ok "icmp traceroute reached ${GW_V4} at hop 1"
 else
 	bad "icmp traceroute did not reach ${GW_V4} at hop 1"
@@ -377,7 +380,7 @@ INVOCATION="$(rig systemctl show -p InvocationID tj-session)"
 code=0
 AGAIN="$(rig tj connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns none 2>&1)" || code=$?
 printf '%s\n' "$AGAIN"
-if [ "$code" -eq 0 ] && printf '%s' "$AGAIN" | grep -q 'already up'; then
+if [ "$code" -eq 0 ] && grep -q 'already up' <<< "$AGAIN"; then
 	ok "the second connect exited 0 with already up"
 else
 	bad "the second connect exited ${code}, want 0 with already up"
@@ -407,13 +410,14 @@ rig tj disconnect
 sleep 2
 status_after="$(rig tj status)"
 printf '%s\n' "$status_after"
-if printf '%s' "$status_after" | grep -q "no active session"; then
+if grep -q "no active session" <<< "$status_after"; then
 	ok "status shows no session after disconnect"
 else
 	bad "status still shows a session after disconnect"
 fi
 
 log "confirm no file remains on the remote"
+# shellcheck disable=SC2016 # the remote shell expands the variables
 LEFT="$(gateway_ssh \
 	'ls -A "$HOME/.cache/tj" 2>/dev/null; ls -A /run/user/0/tj-helper.* 2>/dev/null' || true)"
 if [ -z "$LEFT" ]; then
@@ -423,7 +427,7 @@ else
 fi
 
 log "session routes: the rules and the table are gone after disconnect"
-if rig ip rule show | grep -q 'lookup 117' || rig ip -6 rule show | grep -q 'lookup 117'; then
+if grep -q 'lookup 117' < <(rig ip rule show) || grep -q 'lookup 117' < <(rig ip -6 rule show); then
 	bad "a session rule remains after disconnect"
 else
 	ok "no session rule remains after disconnect"
@@ -448,7 +452,7 @@ rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns all
 log "resolvectl status tj0: all mode routes every query with the default route on"
 STATUS_ALL="$(rig resolvectl status tj0)"
 printf '%s\n' "$STATUS_ALL"
-if printf '%s' "$STATUS_ALL" | grep -q "DNS Domain: ~\." && printf '%s' "$STATUS_ALL" | grep -q "Default Route: yes"; then
+if grep -q "DNS Domain: ~\." <<< "$STATUS_ALL" && grep -q "Default Route: yes" <<< "$STATUS_ALL"; then
 	ok "tj0 has the ~. domain and the default route on"
 else
 	bad "tj0 does not show the all-mode domain and default route"
@@ -482,9 +486,9 @@ rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns split
 log "resolvectl status tj0: split mode routes only the manifest domain, default route off"
 STATUS_SPLIT="$(rig resolvectl status tj0)"
 printf '%s\n' "$STATUS_SPLIT"
-if printf '%s' "$STATUS_SPLIT" | grep -q "DNS Domain: ~${TJ_TEST_SEARCH_DOMAIN}" \
-	&& ! printf '%s' "$STATUS_SPLIT" | grep -q '~\.' \
-	&& printf '%s' "$STATUS_SPLIT" | grep -q "Default Route: no"; then
+if grep -q "DNS Domain: ~${TJ_TEST_SEARCH_DOMAIN}" <<< "$STATUS_SPLIT" \
+	&& ! grep -q '~\.' <<< "$STATUS_SPLIT" \
+	&& grep -q "Default Route: no" <<< "$STATUS_SPLIT"; then
 	ok "tj0 has only the ~${TJ_TEST_SEARCH_DOMAIN} domain and the default route off"
 else
 	bad "tj0 does not show exactly the split-mode domain with the default route off"
@@ -522,7 +526,7 @@ restore_gateway_manifest
 
 log "protocols: tj connect --protocols tcp,udp gets no echo reply, and TCP and DNS still work"
 rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns none --protocols tcp,udp
-if rig tj status | grep -qE '^Protocols:[[:space:]]+tcp,udp$'; then
+if grep -qE '^Protocols:[[:space:]]+tcp,udp$' < <(rig tj status); then
 	ok "status shows protocols tcp,udp"
 else
 	bad "status does not show protocols tcp,udp"
@@ -538,7 +542,7 @@ if rig nc -z -w 8 "$TJ_TEST_RESOLVER" 53; then
 else
 	bad "TCP IPv4 to ${TJ_TEST_RESOLVER}:53 with icmp disabled"
 fi
-if rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME" | grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' < <(rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME"); then
 	ok "UDP DNS IPv4 to ${TJ_TEST_RESOLVER} with icmp disabled"
 else
 	bad "UDP DNS IPv4 to ${TJ_TEST_RESOLVER} with icmp disabled"
@@ -549,12 +553,12 @@ sleep 2
 log "protocols: --protocols tcp refuses --dns all, and comes up with --dns none"
 REFUSED="$(rig tj connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns all --protocols tcp 2>&1 || true)"
 printf '%s\n' "$REFUSED"
-if printf '%s' "$REFUSED" | grep -q 'no udp'; then
+if grep -q 'no udp' <<< "$REFUSED"; then
 	ok "connect --protocols tcp --dns all refused and named the udp conflict"
 else
 	bad "connect --protocols tcp --dns all did not name the udp conflict"
 fi
-if rig tj status | grep -q "no active session"; then
+if grep -q "no active session" < <(rig tj status); then
 	ok "no session after the refused connect"
 else
 	bad "a session exists after the refused connect"
@@ -562,7 +566,7 @@ else
 	sleep 2
 fi
 rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns none --protocols tcp
-if rig tj status | grep -qE '^Protocols:[[:space:]]+tcp$'; then
+if grep -qE '^Protocols:[[:space:]]+tcp$' < <(rig tj status); then
 	ok "status shows protocols tcp"
 else
 	bad "status does not show protocols tcp"
@@ -606,7 +610,7 @@ fi
 log "lanes: --protocols tcp --dns none --transport ssh gives a single helper lane"
 rig tj -v connect "$TJ_TEST_REF" --user "$TJ_TEST_USER" --dns none --protocols tcp --transport ssh
 TRANSPORT="$(status_transport)"
-if printf '%s' "$TRANSPORT" | grep -qE '^ssh, lanes tcp$'; then
+if grep -qE '^ssh, lanes tcp$' <<< "$TRANSPORT"; then
 	ok "status shows transport ${TRANSPORT}"
 else
 	bad "status shows transport '${TRANSPORT}', want ssh with lanes tcp"
@@ -633,7 +637,7 @@ for run in 1 2; do
 	printf 'connect --transport ssh run %s took %s s\n' "$run" "$seconds"
 	if [ "$run" -eq 1 ]; then
 		TRANSPORT="$(status_transport)"
-		if printf '%s' "$TRANSPORT" | grep -qE '^ssh, lanes tcp,udp,icmp$'; then
+		if grep -qE '^ssh, lanes tcp,udp,icmp$' <<< "$TRANSPORT"; then
 			ok "status shows transport ${TRANSPORT}"
 		else
 			bad "status shows transport '${TRANSPORT}', want ssh with lanes tcp,udp,icmp"
@@ -673,12 +677,12 @@ else
 	bad "the fallback took ${FALLBACK_SECONDS} s against a ${SSH_SECONDS} s baseline, want at most 8 s extra"
 fi
 TRANSPORT="$(status_transport)"
-if printf '%s' "$TRANSPORT" | grep -qE '^ssh \(fallback: .*\), lanes tcp,udp,icmp,dns$'; then
+if grep -qE '^ssh \(fallback: .*\), lanes tcp,udp,icmp,dns$' <<< "$TRANSPORT"; then
 	ok "status shows transport ${TRANSPORT}"
 else
 	bad "status shows transport '${TRANSPORT}', want ssh with a fallback reason and lanes tcp,udp,icmp,dns"
 fi
-if rig tj status --json | grep -q '"lanes":"tcp,udp,icmp,dns"'; then
+if grep -q '"lanes":"tcp,udp,icmp,dns"' < <(rig tj status --json); then
 	ok "status --json has lanes tcp,udp,icmp,dns"
 else
 	bad "status --json lacks lanes tcp,udp,icmp,dns"
@@ -696,7 +700,7 @@ else
 	bad "the remote cache directory has entries while the fallback session is up: ${CACHE}"
 fi
 journal="$(rig journalctl -u tj-session --no-pager 2>/dev/null || true)"
-if printf '%s' "$journal" | grep -q "quic transport unavailable" && printf '%s' "$journal" | grep -q "udp:${QUIC_PORTS}"; then
+if grep -q "quic transport unavailable" <<< "$journal" && grep -q "udp:${QUIC_PORTS}" <<< "$journal"; then
 	ok "the journal has the fallback warning with the policy rule udp:${QUIC_PORTS}"
 else
 	bad "the journal lacks the fallback warning with the policy rule"
@@ -709,7 +713,7 @@ if rig nc -z -w 8 "$TJ_TEST_RESOLVER" 53; then
 else
 	bad "TCP IPv4 to ${TJ_TEST_RESOLVER}:53 on the ssh transport"
 fi
-if rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME" | grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' < <(rig dig +time=5 +tries=2 +short "@${TJ_TEST_RESOLVER}" "$TJ_TEST_DNS_NAME"); then
 	ok "UDP DNS IPv4 to ${TJ_TEST_RESOLVER} on the ssh transport"
 else
 	bad "UDP DNS IPv4 to ${TJ_TEST_RESOLVER} on the ssh transport"
@@ -723,7 +727,7 @@ if [ "$PRIVATE_LINK" = "tj0" ]; then
 else
 	bad "${GW_PRIVATE_NAME} resolved via ${PRIVATE_LINK:-<none>}, want tj0"
 fi
-if rig ping -4 -n -c 3 -W 3 "$GW_V4" | tee >(cat >&2) | grep -q '3 received'; then
+if grep -q '3 received' < <(rig ping -4 -n -c 3 -W 3 "$GW_V4" | tee >(cat >&2)); then
 	ok "ping IPv4 to ${GW_V4} on the fallback session: 3 of 3 replies"
 else
 	bad "ping IPv4 to ${GW_V4} on the fallback session lost replies"
@@ -738,6 +742,7 @@ if [ "$HELPERS" -eq 0 ]; then
 else
 	bad "${HELPERS} helper processes remain on the remote after the fallback session"
 fi
+# shellcheck disable=SC2016 # the remote shell expands the variables
 LEFT="$(gateway_ssh \
 	'ls -A "$HOME/.cache/tj" 2>/dev/null; ls -A /run/user/0/tj-helper.* 2>/dev/null' || true)"
 if [ -z "$LEFT" ]; then
@@ -766,7 +771,7 @@ else
 fi
 sleep 2
 status_after="$(rig tj status)"
-if printf '%s' "$status_after" | grep -q "no active session"; then
+if grep -q "no active session" <<< "$status_after"; then
 	ok "no session remains after the failed --transport quic connect"
 else
 	bad "a session remains after the failed --transport quic connect: ${status_after}"
@@ -777,7 +782,7 @@ if [ -n "${TJ_TEST_DERP_REF:-}" ]; then
 	log "relayed remote: tj connect ${TJ_TEST_DERP_REF} --dns none over DERP"
 	rig tj -v connect "$TJ_TEST_DERP_REF" --user root --dns none
 	TRANSPORT="$(status_transport)"
-	if printf '%s' "$TRANSPORT" | grep -qE "^quic \(port ${QUIC_PORT_RE}\)"; then
+	if grep -qE "^quic \(port ${QUIC_PORT_RE}\)" <<< "$TRANSPORT"; then
 		ok "relayed remote: status shows transport ${TRANSPORT}"
 	else
 		bad "relayed remote: status shows transport '${TRANSPORT}', want quic"
@@ -787,7 +792,7 @@ if [ -n "${TJ_TEST_DERP_REF:-}" ]; then
 	else
 		bad "relayed remote: TCP IPv4 to ${TJ_TEST_DERP_RESOLVER}:53"
 	fi
-	if rig dig +time=5 +tries=2 +short "@${TJ_TEST_DERP_RESOLVER}" "$TJ_TEST_DNS_NAME" | grep -qE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'; then
+	if grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' < <(rig dig +time=5 +tries=2 +short "@${TJ_TEST_DERP_RESOLVER}" "$TJ_TEST_DNS_NAME"); then
 		ok "relayed remote: UDP DNS IPv4 to ${TJ_TEST_DERP_RESOLVER}"
 	else
 		bad "relayed remote: UDP DNS IPv4 to ${TJ_TEST_DERP_RESOLVER}"
@@ -807,13 +812,14 @@ fi
 log "tj doctor reports the echo socket of the gateway"
 DOCTOR="$(rig tj doctor "$TJ_TEST_REF" --user "$TJ_TEST_USER" 2>/dev/null || true)"
 printf '%s\n' "$DOCTOR"
-if printf '%s\n' "$DOCTOR" | grep -E 'icmp echo socket' | grep -qE 'raw socket|ping socket'; then
+if grep -qE 'raw socket|ping socket' < <(grep -E 'icmp echo socket' <<< "$DOCTOR"); then
 	ok "doctor shows the echo socket of the gateway"
 else
 	bad "doctor does not show an echo socket for the gateway"
 fi
 
 log "confirm the gateway is clean and has the manifest it had before the run"
+# shellcheck disable=SC2016 # the remote shell expands the variables
 GW_LEFT="$(gateway_ssh \
 	'ls -A "$HOME/.cache/tj" 2>/dev/null; ls -A /run/user/0/tj-helper.* 2>/dev/null' || true)"
 if [ -z "$GW_LEFT" ] && gateway_manifest_unchanged; then

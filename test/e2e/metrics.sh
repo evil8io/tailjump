@@ -58,6 +58,7 @@ rig() { podman exec "$CONTAINER" "$@"; }
 remote_ssh() {
 	local addr="$1"
 	shift
+	# shellcheck disable=SC2029 # ssh runs the arguments of the caller as the remote command
 	ssh "${SSH_OPTS[@]}" "root@${addr}" "$@"
 }
 
@@ -81,6 +82,7 @@ remote_helper_count() {
 # remote_cache_listing prints the remote's tj cache directory. Empty output
 # means clean.
 remote_cache_listing() {
+	# shellcheck disable=SC2016 # the remote shell expands the variables
 	remote_ssh "$1" 'ls -A "$HOME/.cache/tj" 2>/dev/null' || true
 }
 
@@ -169,17 +171,17 @@ check_up() {
 	human="$(rig tj status)"
 	printf '%s\n' "$human" | grep -E '^Path:|^RTT:|^Traffic:' || true
 
-	if printf '%s\n' "$human" | grep -qE '^RTT:[[:space:]]+[0-9.]+ms$'; then
+	if grep -qE '^RTT:[[:space:]]+[0-9.]+ms$' <<< "$human"; then
 		ok "${label}: status has an RTT: row in ms"
 	else
 		bad "${label}: status has no RTT: row in ms"
 	fi
-	if printf '%s\n' "$human" | grep -qE '^Traffic:'; then
+	if grep -qE '^Traffic:' <<< "$human"; then
 		ok "${label}: status has a Traffic: row"
 	else
 		bad "${label}: status has no Traffic: row"
 	fi
-	if printf '%s\n' "$human" | grep -qE '^Path:.*[0-9]ms$'; then
+	if grep -qE '^Path:.*[0-9]ms$' <<< "$human"; then
 		ok "${label}: status Path: row ends in ms"
 	else
 		bad "${label}: status Path: row does not end in ms"
@@ -371,7 +373,7 @@ fi
 rtt_waited=0
 rtt_back=0
 while [ "$rtt_waited" -lt 10 ]; do
-	if rig tj status | grep -qE '^RTT:'; then
+	if grep -qE '^RTT:' < <(rig tj status); then
 		rtt_back=1
 		break
 	fi

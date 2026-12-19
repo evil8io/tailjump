@@ -182,7 +182,7 @@ else
 	bad "check 1: tj bench exited ${code}, want 0"
 fi
 TRANSPORT1="$(bench_row "$BENCH1" Transport)"
-if printf '%s' "$TRANSPORT1" | grep -qE "^quic \(port ${QUIC_PORT_RE}\)\$"; then
+if grep -qE "^quic \(port ${QUIC_PORT_RE}\)\$" <<< "$TRANSPORT1"; then
 	ok "check 1: transport is ${TRANSPORT1}"
 else
 	bad "check 1: transport is '${TRANSPORT1}', want quic with a port from ${QUIC_PORTS}"
@@ -217,7 +217,7 @@ else
 	bad "check 2: tj bench --transport ssh exited ${code}, want 0"
 fi
 TRANSPORT2="$(bench_row "$BENCH2" Transport)"
-if printf '%s' "$TRANSPORT2" | grep -qE '^ssh'; then
+if grep -qE '^ssh' <<< "$TRANSPORT2"; then
 	ok "check 2: transport is ${TRANSPORT2}"
 else
 	bad "check 2: transport is '${TRANSPORT2}', want ssh"
@@ -313,7 +313,7 @@ else
 	bad "check 5: --transport auto exited ${code}, want 0"
 fi
 TRANSPORT5="$(bench_row "$BENCH5" Transport)"
-if printf '%s' "$TRANSPORT5" | grep -qE '^ssh \(fallback: .+\)$'; then
+if grep -qE '^ssh \(fallback: .+\)$' <<< "$TRANSPORT5"; then
 	ok "check 5: transport is ${TRANSPORT5}"
 else
 	bad "check 5: transport is '${TRANSPORT5}', want ssh with a fallback reason"
@@ -346,7 +346,7 @@ fi
 
 STATUS6="$(rig tj status)"
 printf '%s\n' "$STATUS6"
-if printf '%s' "$STATUS6" | grep -qE '^Status:[[:space:]]+up'; then
+if grep -qE '^Status:[[:space:]]+up' <<< "$STATUS6"; then
 	ok "check 6: tj status still reports up"
 else
 	bad "check 6: tj status does not report up"
@@ -357,7 +357,7 @@ if [ "$INVOCATION_AFTER" = "$INVOCATION_BEFORE" ]; then
 else
 	bad "check 6: the session unit restarted (invocation ${INVOCATION_BEFORE} -> ${INVOCATION_AFTER})"
 fi
-if printf '%s' "$STATUS6" | grep -q '^Reconnects:'; then
+if grep -q '^Reconnects:' <<< "$STATUS6"; then
 	bad "check 6: tj status has a Reconnects row"
 else
 	ok "check 6: tj status has no Reconnects row"
