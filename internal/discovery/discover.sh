@@ -157,10 +157,12 @@ for dst in $(json_strings "$route4_json" dst) $(json_strings "$route6_json" dst)
 		*/*) link_routes="$link_routes $dst" ;;
 	esac
 done
+# shellcheck disable=SC2086 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 link_routes_json=$(join_quoted $link_routes)
 
 # ---- interface addresses, informational -----------------------------------
 addr_json=$(ip -j addr show scope global 2>/dev/null || echo '[]')
+# shellcheck disable=SC2046 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 addresses_json=$(join_quoted $(addr_pairs "$addr_json"))
 
 # ---- resolvers and search domains ------------------------------------------
@@ -185,7 +187,9 @@ if [ -r "$resolv_file" ]; then
 		esac
 	done < "$resolv_file"
 fi
+# shellcheck disable=SC2086 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 resolvers_json=$(join_quoted $resolvers)
+# shellcheck disable=SC2086 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 search_domains_json=$(join_quoted $search_domains)
 
 # ---- cloud metadata: AWS IMDSv2, 1s timeout --------------------------------
@@ -206,9 +210,11 @@ if command -v curl >/dev/null 2>&1; then
 				"http://169.254.169.254/latest/meta-data/network/interfaces/macs/$mac/vpc-ipv4-cidr-blocks" 2>/dev/null || true)
 			v6=$(curl -s -m 1 -H "X-aws-ec2-metadata-token: $token" \
 				"http://169.254.169.254/latest/meta-data/network/interfaces/macs/$mac/vpc-ipv6-cidr-blocks" 2>/dev/null || true)
+			# shellcheck disable=SC2086 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 			cloud_nets=$(keep_cidrs $v4 $v6)
 			if [ -n "$cloud_nets" ]; then
 				cloud_provider="aws"
+				# shellcheck disable=SC2086 # the helpers take one argument for each word, and there are no arrays in POSIX sh
 				cloud_networks_json=$(join_quoted $cloud_nets)
 			fi
 		fi

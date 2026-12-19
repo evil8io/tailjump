@@ -171,7 +171,7 @@ assert_clean() {
 		bad "$label: a dev tj0 route remains"
 		rig sh -c 'ip route show; ip -6 route show' | grep 'dev tj0' || true
 	fi
-	if rig ip rule show | grep -q 'lookup 117' || rig ip -6 rule show | grep -q 'lookup 117'; then
+	if grep -q 'lookup 117' < <(rig ip rule show) || grep -q 'lookup 117' < <(rig ip -6 rule show); then
 		bad "$label: a session rule remains"
 	else
 		ok "$label: no session rule remains"

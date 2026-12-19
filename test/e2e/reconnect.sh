@@ -90,6 +90,7 @@ rig() { podman exec "$CONTAINER" "$@"; }
 remote_ssh() {
 	local addr="$1"
 	shift
+	# shellcheck disable=SC2029 # ssh runs the arguments of the caller as the remote command
 	ssh "${SSH_OPTS[@]}" "root@${addr}" "$@"
 }
 
@@ -165,21 +166,21 @@ hold_until() {
 }
 
 tj0_present() {
-	rig resolvectl status 2>/dev/null | grep -q '(tj0)'
+	grep -q '(tj0)' < <(rig resolvectl status 2>/dev/null)
 }
 
 # dns_on_device reports whether the session still routes DNS over its device.
 # The device stays while the session reconnects, so this check reads the
 # settings of the link, and not the list of links.
 dns_on_device() {
-	rig resolvectl status tj0 2>/dev/null | grep -q 'DNS Domain:'
+	grep -q 'DNS Domain:' < <(rig resolvectl status tj0 2>/dev/null)
 }
 
 # has_answer reports whether a dig answer holds an IPv4 address. It matches
 # on captured output, because a match that closes the pipe early makes the
 # command upstream look like it failed under pipefail.
 has_answer() {
-	printf '%s\n' "$1" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$'
+	grep -qE '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' <<< "$1"
 }
 
 # remote_helper_count prints the number of tj-helper processes on a remote.
@@ -190,6 +191,7 @@ remote_helper_count() {
 }
 
 remote_cache_listing() {
+	# shellcheck disable=SC2016 # the remote shell expands the variables
 	remote_ssh "$1" 'ls -A "$HOME/.cache/tj" 2>/dev/null' || true
 }
 
@@ -239,7 +241,7 @@ peer_online() {
 			jq -e --arg h "$1" 'any(.Peer[]; .HostName == $h and .Online)' >/dev/null 2>&1
 		return
 	fi
-	tailscale status 2>/dev/null | awk -v h="$1" '$2 == h' | grep -qv offline
+	grep -qv offline < <(tailscale status 2>/dev/null | awk -v h="$1" '$2 == h')
 }
 
 # gateway_back reports whether a gateway is back on the tailnet. The peer
@@ -461,13 +463,13 @@ scenario3() {
 	record "$t" "3 reconnect off" "the unit ended" "kill to end ${ended} s"
 
 	journal="$(unit_journal "$invocation")"
-	if printf '%s\n' "$journal" | grep -q 'session ended: '; then
+	if grep -q 'session ended: ' <<< "$journal"; then
 		ok "${label}: the journal names the end: $(printf '%s\n' "$journal" | grep -o 'session ended: .*' | head -1)"
 	else
 		bad "${label}: the journal has no session ended line"
 		printf '%s\n' "$journal" | tail -n 20
 	fi
-	if printf '%s\n' "$journal" | grep -q 'session lost'; then
+	if grep -q 'session lost' <<< "$journal"; then
 		bad "${label}: the journal has a session lost line with the window off"
 	else
 		ok "${label}: the journal has no session lost line"
@@ -539,7 +541,7 @@ scenario5() {
 	record "$t" "5 window expiry" "the unit ended" "drop to give up ${ended} s"
 
 	journal="$(unit_journal "$invocation")"
-	if printf '%s\n' "$journal" | grep -q 'reconnect gave up after'; then
+	if grep -q 'reconnect gave up after' <<< "$journal"; then
 		ok "${label}: the journal names the give-up: $(printf '%s\n' "$journal" | grep -o 'reconnect gave up after.*' | head -1)"
 	else
 		bad "${label}: the journal has no give-up line"
@@ -560,7 +562,7 @@ scenario5() {
 	else
 		bad "${label}: the session table still has routes"
 	fi
-	if rig ip rule show | grep -q '^5300:' || rig ip -6 rule show | grep -q '^5300:'; then
+	if grep -q '^5300:' < <(rig ip rule show) || grep -q '^5300:' < <(rig ip -6 rule show); then
 		bad "${label}: a session rule remains"
 	else
 		ok "${label}: no session rule remains"
@@ -625,7 +627,7 @@ scenario6() {
 			outcome=ended
 			break
 		fi
-		if rig tj status 2>/dev/null | grep -qE '^Status:[[:space:]]+up'; then
+		if grep -qE '^Status:[[:space:]]+up' < <(rig tj status 2>/dev/null); then
 			outcome=moved
 			break
 		fi
@@ -649,7 +651,7 @@ scenario6() {
 		rig_disconnect
 		;;
 	ended)
-		if printf '%s\n' "$journal" | grep -q 'remote changed'; then
+		if grep -q 'remote changed' <<< "$journal"; then
 			ok "${label}: the session ended on another manifest in ${elapsed} s: $(printf '%s\n' "$journal" | grep -o 'remote changed.*' | head -1)"
 		else
 			bad "${label}: the session ended without a remote changed line"
@@ -664,7 +666,7 @@ scenario6() {
 		rig_disconnect
 		;;
 	esac
-	if printf '%s\n' "$journal" | grep -q 'remote moved from'; then
+	if grep -q 'remote moved from' <<< "$journal"; then
 		printf 'journal: %s\n' "$(printf '%s\n' "$journal" | grep -o 'remote moved from.*' | head -1)"
 	fi
 

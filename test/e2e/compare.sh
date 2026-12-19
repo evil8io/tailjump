@@ -63,18 +63,21 @@ BENCH="${ROOT}/bin/bench"
 TMP="$(mktemp -d)"
 
 log() { printf '%s %s\n' "$(date +%H:%M:%S)" "$*"; }
+# shellcheck disable=SC2029 # ssh runs the arguments of the caller as the remote command
 remote_ssh() { ssh "${SSH_OPTS[@]}" "${USER_}@${REMOTE}" "$@"; }
 sshuttle_pids() { pgrep -f "sshuttle (-v|--method)" || true; }
 
 cleanup() {
 	log "cleanup"
-	"$TJ" status 2>/dev/null | grep -q 'no active session' || "$TJ" disconnect
+	grep -q 'no active session' < <("$TJ" status 2>/dev/null) || "$TJ" disconnect
 	if [ -f "$PIDFILE" ]; then
 		kill "$(cat "$PIDFILE")" 2>/dev/null
 		sleep 2
 		rm -f "$PIDFILE"
 	fi
+	# shellcheck disable=SC2016 # the remote shell expands the variables
 	remote_ssh 'pkill -f "tj-benc[h]"; rmdir "$HOME/.cache/tj" 2>/dev/null; true' >/dev/null 2>&1 || true
+	# shellcheck disable=SC2016 # the remote shell expands the variables
 	left="$(remote_ssh 'ls -A "$HOME/.cache/tj" 2>/dev/null; ss -Hltn | grep ":'"${BENCH_PORT}"' "; pgrep -af "tj-benc[h]"' || true)"
 	if [ -z "$left" ]; then
 		log "remote clean: no bench file, listener, or process remains"
@@ -97,9 +100,9 @@ fi
 
 log "compare ${REF} remote=${REMOTE} v4=${V4} v6=${V6:-none} cycles=${CYCLE_START}..$((CYCLE_START + CYCLES - 1)) sessions=${SESSIONS}"
 log "tj $("$TJ" version) sshuttle $(sshuttle --version)"
-"$TJ" status | grep -q 'no active session' || { log "precondition: a tj session is active"; exit 1; }
+grep -q 'no active session' < <("$TJ" status) || { log "precondition: a tj session is active"; exit 1; }
 [ -n "$(sshuttle_pids)" ] && { log "precondition: an sshuttle process runs"; exit 1; }
-ip rule | grep -q 'lookup 117' && { log "precondition: a rule for table 117 exists"; exit 1; }
+grep -q 'lookup 117' < <(ip rule) && { log "precondition: a rule for table 117 exists"; exit 1; }
 log "path: $(tailscale ping -c 1 --timeout 3s "$REMOTE" 2>&1 | tail -1)"
 
 REMOTE_ARCH="$(remote_ssh 'uname -m')"
@@ -114,6 +117,7 @@ esac
 LISTEN="${V4}:${BENCH_PORT}"
 [ -n "$V6" ] && LISTEN="${LISTEN},[${V6}]:${BENCH_PORT}"
 remote_ssh 'pkill -f "tj-benc[h]"; true' >/dev/null 2>&1 || true
+# shellcheck disable=SC2016 # the remote shell expands the variables
 SERVER_PATH="$(remote_ssh 'd="$HOME/.cache/tj"; mkdir -p "$d" && f="$d/tj-bench.$$" && cat > "$f" && chmod 0700 "$f" && echo "$f"' < "${ROOT}/bin/bench-linux-${REMOTE_GOARCH}")"
 remote_ssh "setsid nohup timeout ${SERVER_SECONDS} ${SERVER_PATH} serve -listen ${LISTEN} -seconds ${SERVER_SECONDS} >/dev/null 2>&1 < /dev/null &"
 sleep 2

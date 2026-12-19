@@ -76,6 +76,7 @@ SSH_OPTS=(-o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 -o BatchMode=
 
 log() { printf '\n=== %s ===\n' "$*"; }
 rig() { podman exec "$CONTAINER" "$@"; }
+# shellcheck disable=SC2029 # ssh runs the arguments of the caller as the remote command
 remote_ssh() { ssh "${SSH_OPTS[@]}" "root@${REMOTE}" "$@"; }
 
 # rig_connect runs tj connect in the rig and passes the controller knob
@@ -129,6 +130,7 @@ cleanup() {
 	shape_off || true
 	rig tj disconnect >/dev/null 2>&1 || true
 	if [ "$server_started" -eq 1 ]; then
+		# shellcheck disable=SC2016 # the remote shell expands the variables
 		remote_ssh 'pkill -f tj-bench; rmdir "$HOME/.cache/tj" 2>/dev/null; true' >/dev/null 2>&1 || true
 	fi
 	podman rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -177,6 +179,7 @@ if [ -n "$REMOTE_V6" ]; then
 fi
 
 log "start the bench server on the remote"
+# shellcheck disable=SC2016 # the remote shell expands the variables
 SERVER_PATH="$(remote_ssh 'd="$HOME/.cache/tj"; mkdir -p "$d" && f="$d/tj-bench.$$" && cat > "$f" && chmod 0700 "$f" && echo "$f"' < "${ROOT}/bin/bench-linux-${REMOTE_GOARCH}")"
 remote_ssh "setsid nohup timeout ${SERVER_SECONDS} ${SERVER_PATH} serve -listen ${LISTEN} -seconds ${SERVER_SECONDS} >/dev/null 2>&1 < /dev/null &"
 server_started=1
@@ -220,7 +223,7 @@ for transport in $TRANSPORTS; do
 	connect_p50="-"
 	connect_p95="-"
 	connect_failed="-"
-	if printf '%s' "$MEASURES" | grep -qw connect; then
+	if grep -qw connect <<< "$MEASURES"; then
 		log "transport ${transport}: ${CONNECT_N} TCP connects to ${RESOLVER}:53 through the session"
 		out="$(rig tj-bench connect -addr "${RESOLVER}:53" -n "$CONNECT_N" -timeout 8s)"
 		printf '%s\n' "$out"
@@ -232,14 +235,14 @@ for transport in $TRANSPORTS; do
 	dns_ok="-"
 	dns_p50="-"
 	dns_p95="-"
-	if printf '%s' "$MEASURES" | grep -qw dns; then
+	if grep -qw dns <<< "$MEASURES"; then
 		log "transport ${transport}: ${DNS_N} UDP DNS queries to ${RESOLVER} with a 2 s limit"
 		n=0
 		dns_ms=""
 		for _ in $(seq 1 "$DNS_N"); do
 			out="$(rig dig +time=2 +tries=1 "@${RESOLVER}" "$DNS_NAME" 2>/dev/null || true)"
 			qt="$(printf '%s\n' "$out" | sed -nE 's/^;; Query time: ([0-9]+) msec.*/\1/p')"
-			if printf '%s\n' "$out" | grep -qE '^;; ANSWER SECTION' && [ -n "$qt" ]; then
+			if grep -qE '^;; ANSWER SECTION' <<< "$out" && [ -n "$qt" ]; then
 				n=$((n + 1))
 				dns_ms="${dns_ms} ${qt}"
 			fi
@@ -258,13 +261,14 @@ for transport in $TRANSPORTS; do
 	bulk6="-"
 	bulk4_runs=""
 	bulk6_runs=""
-	if printf '%s' "$MEASURES" | grep -qw bulk; then
+	if grep -qw bulk <<< "$MEASURES"; then
 		log "transport ${transport}: ${BULK_RUNS} downloads of ${BULK_MIB} MiB over IPv4, ${BULK_TIMEOUT} s each at most"
 		for _ in $(seq 1 "$BULK_RUNS"); do
 			out="$(rig tj-bench get -addr "${REMOTE_V4}:${BENCH_PORT}" -mib "$BULK_MIB" -timeout "${BULK_TIMEOUT}s")"
 			printf '%s\n' "$out"
 			bulk4_runs="${bulk4_runs} $(printf '%s' "$out" | sed -E 's/.*mbit=([0-9.]+).*/\1/')"
 		done
+		# shellcheck disable=SC2086 # one line for each run
 		bulk4="$(printf '%s\n' $bulk4_runs | median)"
 		if [ -n "$REMOTE_V6" ]; then
 			log "transport ${transport}: ${BULK_RUNS} downloads of ${BULK_MIB} MiB over IPv6"
@@ -273,6 +277,7 @@ for transport in $TRANSPORTS; do
 				printf '%s\n' "$out"
 				bulk6_runs="${bulk6_runs} $(printf '%s' "$out" | sed -E 's/.*mbit=([0-9.]+).*/\1/')"
 			done
+			# shellcheck disable=SC2086 # one line for each run
 			bulk6="$(printf '%s\n' $bulk6_runs | median)"
 		fi
 	fi
@@ -308,6 +313,7 @@ done
 log "confirm the remote is clean"
 remote_ssh 'pkill -f tj-bench; true' >/dev/null 2>&1 || true
 server_started=0
+# shellcheck disable=SC2016 # the remote shell expands the variables
 LEFT="$(remote_ssh 'ls -A "$HOME/.cache/tj" 2>/dev/null; ss -Hltn | grep ":'"${BENCH_PORT}"' " ; pgrep -af tj-bench | grep -v pgrep' || true)"
 if [ -z "$LEFT" ]; then
 	printf 'no bench file, listener, or process remains on the remote\n'
