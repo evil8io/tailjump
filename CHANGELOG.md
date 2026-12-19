@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.7](https://github.com/evil8io/tailjump/compare/v1.8.6...v1.8.7) (2026-12-19)
+
+
+### Miscellaneous Chores
+
+* **deps:** update googleapis/release-please-action action to v5.0.4 ([#68](https://github.com/evil8io/tailjump/issues/68)) ([a67285d](https://github.com/evil8io/tailjump/commit/a67285d9d03a4078ed63338f4dae7d600d6c838a))
+
 ## [1.8.6](https://github.com/evil8io/tailjump/compare/v1.8.5...v1.8.6) (2026-12-16)
 
 
