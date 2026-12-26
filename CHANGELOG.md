@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.8.7](https://github.com/evil8io/tailjump/compare/v1.8.6...v1.8.7) (2026-12-26)
+
+
+### Miscellaneous Chores
+
+* **deps:** update dependency goreleaser to v2.20.7 ([#74](https://github.com/evil8io/tailjump/issues/74)) ([eefa899](https://github.com/evil8io/tailjump/commit/eefa8997b120308228183de8f2927a06adae68ad))
+* **deps:** update dependency prek to v0.6.2 ([#73](https://github.com/evil8io/tailjump/issues/73)) ([c1a1bee](https://github.com/evil8io/tailjump/commit/c1a1bee251f3a9be6f9d311c5e02825787a582ab))
+* **deps:** update googleapis/release-please-action action to v5.0.4 ([#68](https://github.com/evil8io/tailjump/issues/68)) ([a67285d](https://github.com/evil8io/tailjump/commit/a67285d9d03a4078ed63338f4dae7d600d6c838a))
+* **renovate:** merge non-major updates after the checks pass ([#71](https://github.com/evil8io/tailjump/issues/71)) ([7d6d907](https://github.com/evil8io/tailjump/commit/7d6d90737166899faf52ba7bca67d1c28212fd3b))
+* **renovate:** turn off the dependency dashboard ([#72](https://github.com/evil8io/tailjump/issues/72)) ([54504a9](https://github.com/evil8io/tailjump/commit/54504a910b3adca1fcf8e01ac56974ec66c0e677))
+
 ## [1.8.6](https://github.com/evil8io/tailjump/compare/v1.8.5...v1.8.6) (2026-12-16)
 
 
