@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.8.7](https://github.com/evil8io/tailjump/compare/v1.8.6...v1.8.7) (2026-12-30)
+
+
+### Miscellaneous Chores
+
+* **deps:** update all non-major dependencies ([#76](https://github.com/evil8io/tailjump/issues/76)) ([f145f70](https://github.com/evil8io/tailjump/commit/f145f7029b821926eaad490ed8f60d5f4f6f8560))
+* **deps:** update dependency goreleaser to v2.20.7 ([#74](https://github.com/evil8io/tailjump/issues/74)) ([eefa899](https://github.com/evil8io/tailjump/commit/eefa8997b120308228183de8f2927a06adae68ad))
+* **deps:** update dependency prek to v0.6.2 ([#73](https://github.com/evil8io/tailjump/issues/73)) ([c1a1bee](https://github.com/evil8io/tailjump/commit/c1a1bee251f3a9be6f9d311c5e02825787a582ab))
+* **deps:** update googleapis/release-please-action action to v5.0.4 ([#68](https://github.com/evil8io/tailjump/issues/68)) ([a67285d](https://github.com/evil8io/tailjump/commit/a67285d9d03a4078ed63338f4dae7d600d6c838a))
+* **deps:** update jdx/mise-action action to v5.7.0 ([#75](https://github.com/evil8io/tailjump/issues/75)) ([abe420f](https://github.com/evil8io/tailjump/commit/abe420f58c1b9562ba9c77615311af9ec8072091))
+* **deps:** update module github.com/andybalholm/brotli to v1.2.7 [security] ([#77](https://github.com/evil8io/tailjump/issues/77)) ([a1b6285](https://github.com/evil8io/tailjump/commit/a1b6285b6ea0d7ce0f871b669b8fc8f42415f5c6))
+* **renovate:** merge non-major updates after the checks pass ([#71](https://github.com/evil8io/tailjump/issues/71)) ([7d6d907](https://github.com/evil8io/tailjump/commit/7d6d90737166899faf52ba7bca67d1c28212fd3b))
+* **renovate:** turn off the dependency dashboard ([#72](https://github.com/evil8io/tailjump/issues/72)) ([54504a9](https://github.com/evil8io/tailjump/commit/54504a910b3adca1fcf8e01ac56974ec66c0e677))
+
 ## [1.8.6](https://github.com/evil8io/tailjump/compare/v1.8.5...v1.8.6) (2026-12-16)
 
 
